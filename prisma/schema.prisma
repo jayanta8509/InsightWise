@@ -1,0 +1,135 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  password  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  // Relations
+  documents   Document[]
+  projects    Project[]
+  chatSessions ChatSession[]
+  insights    Insight[]
+  collaborations ProjectCollaborator[]
+}
+
+model Project {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  ownerId     String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  owner       User       @relation(fields: [ownerId], references: [id])
+  documents   Document[]
+  collaborators ProjectCollaborator[]
+  insights    Insight[]
+  chatSessions ChatSession[]
+}
+
+model ProjectCollaborator {
+  id         String   @id @default(cuid())
+  projectId  String
+  userId     String
+  role       String   @default("viewer") // owner, editor, viewer
+  createdAt  DateTime @default(now())
+  
+  // Relations
+  project    Project @relation(fields: [projectId], references: [id])
+  user       User    @relation(fields: [userId], references: [id])
+  
+  @@unique([projectId, userId])
+}
+
+model Document {
+  id          String   @id @default(cuid())
+  filename    String
+  originalName String
+  fileSize    Int
+  mimeType    String
+  status      String   @default("uploaded") // uploaded, processing, processed, error
+  content     String?  // Extracted text content
+  projectId   String?
+  uploadedBy  String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  project     Project?  @relation(fields: [projectId], references: [id])
+  uploader    User      @relation(fields: [uploadedBy], references: [id])
+  chunks      DocumentChunk[]
+  insights    Insight[]
+}
+
+model DocumentChunk {
+  id         String   @id @default(cuid())
+  documentId String
+  content    String
+  embedding  String?  // JSON string of embedding vector
+  chunkIndex Int
+  createdAt  DateTime @default(now())
+  
+  // Relations
+  document   Document @relation(fields: [documentId], references: [id])
+}
+
+model Insight {
+  id          String   @id @default(cuid())
+  title       String
+  type        String   // theme, summary, recommendation
+  content     String
+  confidence  Float?
+  projectId   String?
+  documentId  String?
+  createdBy   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  project     Project?  @relation(fields: [projectId], references: [id])
+  document    Document? @relation(fields: [documentId], references: [id])
+  creator     User      @relation(fields: [createdBy], references: [id])
+}
+
+model ChatSession {
+  id        String   @id @default(cuid())
+  title     String
+  projectId String?
+  userId    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  // Relations
+  project   Project? @relation(fields: [projectId], references: [id])
+  user      User     @relation(fields: [userId], references: [id])
+  messages  ChatMessage[]
+}
+
+model ChatMessage {
+  id        String   @id @default(cuid())
+  sessionId String
+  role      String   // user, assistant
+  content   String
+  createdAt DateTime @default(now())
+  
+  // Relations
+  session   ChatSession @relation(fields: [sessionId], references: [id])
+}
